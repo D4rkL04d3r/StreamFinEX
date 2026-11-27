@@ -178,6 +178,7 @@ public:
 
     /// 瀑布流模式，每一项高度不固定（仅在spanCount为1时可用）
     bool isFlowMode = false;
+    bool limitFlowRowHeight = true;
 
 private:
     bool layouted = false;

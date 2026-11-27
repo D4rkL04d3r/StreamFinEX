@@ -110,6 +110,10 @@ public:
         this->addView(this->detail);
     }
 
+    void prepareForReuse() override {
+        this->setHeight(brls::View::AUTO);
+    }
+
     brls::Label* name = nullptr;
     brls::Label* detail = nullptr;
 };
@@ -125,13 +129,8 @@ public:
         StreamCell* cell = dynamic_cast<StreamCell*>(recycler->dequeueReusableCell("Cell"));
         auto& s = this->list.at(index);
 
-        std::string name = s.name;
-        std::replace(name.begin(), name.end(), '\n', ' ');
-        std::string desc = !s.description.empty() ? s.description : s.title;
-        std::replace(desc.begin(), desc.end(), '\n', ' ');
-
-        cell->name->setText(name.empty() ? "Stream" : name);
-        cell->detail->setText(desc);
+        cell->name->setText(s.name.empty() ? "Stream" : s.name);
+        cell->detail->setText(s.description.empty() ? s.title : s.description);
         return cell;
     }
 
@@ -179,6 +178,7 @@ StreamPicker::StreamPicker(
     this->recycler->setScrollingIndicatorVisible(false);
     this->recycler->spanCount = 1;
     this->recycler->isFlowMode = true;
+    this->recycler->limitFlowRowHeight = false;
     this->recycler->estimatedRowSpace = 10;
     this->recycler->registerCell("Cell", []() -> RecyclingGridItem* { return new StreamCell(); });
     this->addView(this->recycler);

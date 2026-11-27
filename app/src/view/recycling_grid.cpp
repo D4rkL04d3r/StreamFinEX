@@ -239,7 +239,7 @@ void RecyclingGrid::addCellAt(size_t index, bool downSide) {
             // 没有预定义cell的高度，使用cell默认的高度
             cellHeight = cell->getHeight();
 
-            if (cellHeight > estimatedRowHeight) {
+            if (limitFlowRowHeight && cellHeight > estimatedRowHeight) {
                 cellHeight = estimatedRowHeight;
             }
             cellHeightCache[index] = cellHeight;
