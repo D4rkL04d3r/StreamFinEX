@@ -121,31 +121,29 @@ public:
 class StreamSource : public RecyclingGridDataSource {
 public:
     StreamSource(const ResumeEntry& key, const std::vector<stremio::Stream>& s)
-        : key(key), list(std::move(s)) {}
+        : key(key), list(s) {}
 
     size_t getItemCount() override { return this->list.size(); }
 
     RecyclingGridItem* cellForRow(RecyclingView* recycler, size_t index) override {
         StreamCell* cell = dynamic_cast<StreamCell*>(recycler->dequeueReusableCell("Cell"));
-        auto& s = this->list.at(index);
+        const auto& s = this->list.at(index);
+        const auto& detail = s.description.empty() ? s.title : s.description;
 
-        cell->name->setText(s.name.empty() ? "Stream" : s.name);
-        cell->detail->setText(s.description.empty() ? s.title : s.description);
+        cell->name->setVisibility(s.name.empty() && !detail.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        cell->name->setText(s.name.empty() && detail.empty() ? "Stream" : s.name);
+        cell->detail->setVisibility(detail.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        cell->detail->setText(detail);
         return cell;
     }
 
     void onItemSelected(brls::Box* recycler, size_t index) override {
         auto s = this->list.at(index);
-        if (s.url.empty()) {
-            brls::Application::notify("This stream has no URL");
-            return;
-        }
+        if (s.url.empty()) return;
         // Remember what we're playing so the tracker can resume/record by id.
         ResumeTracker::instance().setCurrent(this->key);
         // Ask the subtitles addon (if configured) for subs for this title.
         SubLoader::instance().prepare(this->key.streamType, this->key.streamId);
-        // Prefer English audio tracks for this (and subsequent) playback.
-        MPVCore::instance().command("set", "alang", "eng,en");
         // Show the media title (movie name / "Series · S1E5 · Episode") on the
         // player OSD, not the raw stream/source name.
         std::string title = this->key.name.empty() ? s.name : this->key.name;
@@ -183,19 +181,11 @@ StreamPicker::StreamPicker(
     this->recycler->registerCell("Cell", []() -> RecyclingGridItem* { return new StreamCell(); });
     this->addView(this->recycler);
 
-    // Addons (e.g. AIOStreams) may return non-playable info entries alongside
-    // real streams — "Removal Reasons", "no results", etc. — with no URL.
-    // Keep only playable streams so the user can't select a dead entry.
-    std::vector<stremio::Stream> playable;
-    for (auto& s : streams)
-        if (!s.url.empty()) playable.push_back(s);
-
-    if (playable.empty()) {
-        // Everything the addon offered was filtered out (often by the addon's
-        // own quality/resolution filters). Point the user at the real cause.
-        this->recycler->setEmpty("No playable streams — check your addon's quality/resolution filters");
+    if (streams.empty()) {
+        this->recycler->setEmpty("No streams found");
     } else {
-        this->recycler->setDataSource(new StreamSource(resumeKey, playable));
+        // Keep add-on notices in the list so they can be read with a controller.
+        this->recycler->setDataSource(new StreamSource(resumeKey, streams));
     }
     // Defer focus until after the activity is on screen.
     brls::sync([this]() { brls::Application::giveFocus(this); });
